@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pin Maker — HTML + JS</title>
+<style>
+  :root{
+    --bg:#efe8f7;
+    --panel:#fff;
+    --accent:#2b8cff;
+    --muted:#666;
+    --shadow: 0 8px 24px rgba(0,0,0,0.15);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#f9f5ff,var(--bg));}
+  .app {display:flex;gap:20px;height:100vh;padding:24px;box-sizing:border-box;}
+  .preview {flex:1;display:flex;align-items:center;justify-content:center;}
+  .card{width:560px;height:560px;background:var(--panel);border-radius:14px;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .controls {width:360px;display:flex;flex-direction:column;gap:12px;}
+  .panel{background:var(--panel);padding:14px;border-radius:12px;box-shadow:var(--shadow);overflow:auto}
+  h1{margin:0;font-size:18px;color:#111}
+  .menu {display:flex;flex-direction:column;gap:6px;margin-top:8px;}
+  .menu .item{padding:10px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+  .menu .item.active{background:#f0f6ff;border:1px solid rgba(43,140,255,0.12);font-weight:700}
+  .row{display:flex;gap:8px;align-items:center}
+  button{cursor:pointer;border:0;background:var(--accent);color:#fff;padding:8px 10px;border-radius:8px;font-weight:600}
+  button.ghost{background:#f3f6fb;color:#111;border:1px solid #e6eefc}
+  .small{padding:6px 8px;font-size:13px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  input[type="range"]{width:100%}
+  .centered{display:flex;align-items:center;justify-content:center}
+  .muted{color:var(--muted);font-size:13px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  .optCount{font-size:13px;color:var(--muted)}
+  .controlGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .btn-group{display:flex;gap:6px}
+  .file{display:inline-block;padding:6px 10px;border-radius:8px;background:#111;color:#fff}
+  .footer{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px}
+  .layerBox{display:flex;gap:8px;align-items:center}
+  small{color:var(--muted)}
+  
+  /* NEW: Bigger navigation section */
+  .nav-section {background: #f8faff; padding: 12px; border-radius: 10px; border: 2px solid #e1ecff; margin-bottom: 12px;}
+  .nav-buttons {display: flex; justify-content: space-between; align-items: center; margin-top: 8px;}
+  .nav-main {font-size: 16px; font-weight: bold; color: #2b8cff;}
+  .status{font-size:12px;color:#4CAF50;margin-top:4px;}
+  .error{font-size:12px;color:#f44336;margin-top:4px;}
+  
+  /* NEW: Color picker styles */
+  .color-section {background: #fff8f8; padding: 12px; border-radius: 10px; border: 2px solid #ffe6e6; margin-bottom: 12px;}
+  .color-picker {display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;}
+  .color-option {width: 30px; height: 30px; border-radius: 6px; cursor: pointer; border: 2px solid transparent;}
+  .color-option.active {border: 2px solid #333; transform: scale(1.1);}
+  .color-custom {display: flex; align-items: center; gap: 8px; margin-top: 8px;}
+  #headColor {width: 60px; height: 30px; border: 2px solid #ddd; border-radius: 6px; cursor: pointer;}
+  
+  /* NEW: Background color section */
+  .bg-section {background: #f0fff0; padding: 12px; border-radius: 10px; border: 2px solid #e6ffe6; margin-bottom: 12px;}
+  .bg-picker {display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;}
+  .bg-option {width: 30px; height: 30px; border-radius: 6px; cursor: pointer; border: 2px solid transparent;}
+  .bg-option.active {border: 2px solid #333; transform: scale(1.1);}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="preview">
+    <div class="card">
+      <!-- SVG preview -->
+      <svg id="previewSVG" viewBox="-260 -280 520 520" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="background: transparent;">
+        <defs>
+          <filter id="drop" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="6" dy="8" stdDeviation="6" flood-color="#000" flood-opacity="0.35"/>
+          </filter>
+        </defs>
+        <!-- Background rectangle for bg color -->
+        <rect id="bgRect" x="-260" y="-280" width="520" height="520" fill="#efe8f7"/>
+        <g id="layers"></g>
+      </svg>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="panel">
+      <h1>Pin Maker — Customize</h1>
+      <p class="muted">Now with emoji element and background colors!</p>
+      <div id="statusMessage" class="status"></div>
+
+      <div style="height:12px"></div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label>Element</label>
+          <div class="menu" id="categoryMenu"></div>
+        </div>
+        <div style="width:110px">
+          <label>Export / Save</label>
+          <div class="row">
+            <button id="exportPNG" class="small">Export PNG</button>
+            <button id="downloadJSON" class="small ghost">Save .json</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEW: Background Color Picker -->
+    <div class="panel">
+      <div class="bg-section">
+        <div style="font-weight:700; color: #4CAF50">Background Color</div>
+        <div class="bg-picker">
+          <div class="bg-option active" style="background:#efe8f7" data-color="#efe8f7"></div>
+          <div class="bg-option" style="background:#ffffff" data-color="#ffffff"></div>
+          <div class="bg-option" style="background:#ffebee" data-color="#ffebee"></div>
+          <div class="bg-option" style="background:#e8f5e9" data-color="#e8f5e9"></div>
+          <div class="bg-option" style="background:#e3f2fd" data-color="#e3f2fd"></div>
+          <div class="bg-option" style="background:#f3e5f5" data-color="#f3e5f5"></div>
+          <div class="bg-option" style="background:#fff8e1" data-color="#fff8e1"></div>
+        </div>
+        <div class="color-custom">
+          <label style="margin:0">Custom:</label>
+          <input type="color" id="bgColor" value="#efe8f7">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <!-- HEAD COLOR PICKER (only shows when Head is selected) -->
+      <div id="colorSection" class="color-section" style="display: none;">
+        <div style="font-weight:700; color: #e91e63">Head Color</div>
+        <div class="color-picker">
+          <div class="color-option active" style="background:#56d36a" data-color="#56d36a"></div>
+          <div class="color-option" style="background:#f4a43f" data-color="#f4a43f"></div>
+          <div class="color-option" style="background:#3aa0ff" data-color="#3aa0ff"></div>
+          <div class="color-option" style="background:#ff6b6b" data-color="#ff6b6b"></div>
+          <div class="color-option" style="background:#9c27b0" data-color="#9c27b0"></div>
+          <div class="color-option" style="background:#ffeb3b" data-color="#ffeb3b"></div>
+        </div>
+        <div class="color-custom">
+          <label style="margin:0">Custom:</label>
+          <input type="color" id="headColor" value="#56d36a">
+        </div>
+      </div>
+
+      <!-- BIGGER NAVIGATION SECTION -->
+      <div class="nav-section">
+        <div style="font-weight:700; color: #2b8cff" id="activeName">Head</div>
+        <div class="optCount" id="optCount">1 / 7</div>
+        <div class="nav-buttons">
+          <button id="prevOpt" style="padding: 10px 14px; font-size: 16px;">◀ PREV</button>
+          <div class="nav-main">CHANGE DESIGN</div>
+          <button id="nextOpt" style="padding: 10px 14px; font-size: 16px;">NEXT ▶</button>
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="row" style="gap:6px;align-items:center">
+        <button id="toggleVisible" class="ghost small">Hide</button>
+        <div class="layerBox">
+          <button id="bringForward" class="ghost small">↑ Forward</button>
+          <button id="sendBackward" class="ghost small">↓ Back</button>
+          <small id="layerPos">Layer 1 / 5</small>
+        </div>
+      </div>
+
+      <hr/>
+
+      <div>
+        <label>Translate X</label>
+        <div class="row">
+          <button class="ghost small" id="moveLeft">◀</button>
+          <input type="range" id="tx" min="-200" max="200" step="1" value="0">
+          <button class="ghost small" id="moveRight">▶</button>
+        </div>
+
+        <label style="margin-top:8px">Translate Y</label>
+        <div class="row">
+          <button class="ghost small" id="moveUp">▲</button>
+          <input type="range" id="ty" min="-200" max="200" step="1" value="0">
+          <button class="ghost small" id="moveDown">▼</button>
+        </div>
+
+        <label style="margin-top:8px">Rotate (deg)</label>
+        <input type="range" id="rot" min="-180" max="180" step="1" value="0">
+
+        <label style="margin-top:8px">Scale</label>
+        <input type="range" id="scale" min="0.3" max="2.5" step="0.01" value="1">
+
+        <div style="height:8px"></div>
+        <div class="row">
+          <button id="resetTransform" class="ghost small">Reset</button>
+          <button id="resetAll" class="ghost small">Reset All</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <label>Configuration (Load .json)</label>
+      <div class="row">
+        <input type="file" id="loadJSON" accept=".json">
+        <button id="loadBtn" class="ghost small">Load</button>
+      </div>
+
+      <div class="footer">
+        <small>Tip: press arrows for fine moves</small>
+        <div>
+          <button id="downloadConfig" class="ghost small">Download config</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+  Pin Maker with New Designs & Features
+  - Added all new head, mouth, and eyebrow designs
+  - Added emoji as a proper element category
+  - Added background color changer
+*/
+
+// --------------- Setup option SVGs as functions that return elements ---------------
+function svgEl(str) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${str}</svg>`, 'image/svg+xml');
+  
+  // Check for parsing errors
+  const parseError = doc.querySelector('parsererror');
+  if (parseError) {
+    console.error('SVG parsing error:', parseError.textContent);
+    showStatus('SVG parsing error', 'error');
+    // Return empty group as fallback
+    return document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  }
+  
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const svgChildren = doc.documentElement.childNodes;
+  
+  // Clone the children properly
+  const childrenArray = Array.from(svgChildren);
+  childrenArray.forEach(child => {
+    g.appendChild(child.cloneNode(true));
+  });
+  return g;
+}
+
+// NEW: All the requested designs
+const HeadOptions = [
+  // Original designs
+  (color = '#56d36a') => svgEl(`<g filter="url(#drop)"><ellipse cx="0" cy="40" rx="140" ry="160" fill="${color}" stroke="#111" stroke-width="10"/></g>`),
+  (color = '#f4a43f') => svgEl(`<g filter="url(#drop)"><rect x="-120" y="-150" width="240" height="260" rx="80" fill="${color}" stroke="#111" stroke-width="10"/></g>`),
+  (color = '#3aa0ff') => svgEl(`<g filter="url(#drop)"><path d="M-140 0 a1 1 0 0 0 280 0 v120 a1 1 0 0 1 -280 0 z" fill="${color}" stroke="#111" stroke-width="10"/></g>`),
+  // NEW: Elongated circle (head1)
+  (color = '#56d36a') => svgEl(`<g filter="url(#drop)"><ellipse cx="0" cy="40" rx="160" ry="140" fill="${color}" stroke="#111" stroke-width="10"/></g>`),
+  // NEW: Running stadium shape (head2)
+  (color = '#f4a43f') => svgEl(`<g filter="url(#drop)"><path d="M-140 0 a140 120 0 0 0 280 0 a60 120 0 0 1 -280 0 z" fill="${color}" stroke="#111" stroke-width="10"/></g>`),
+  // NEW: Semi rectangle + semi circle (head3)
+  (color = '#3aa0ff') => svgEl(`<g filter="url(#drop)"><path d="M-140 -120 L140 -120 L140 80 A60 60 0 0 1 -140 80 Z" fill="${color}" stroke="#111" stroke-width="10"/></g>`),
+  // NEW: Semi circle + triangle (head4)
+  (color = '#ff6b6b') => svgEl(`<g filter="url(#drop)"><path d="M-120 0 A120 120 0 0 0 120 0 L0 160 Z" fill="${color}" stroke="#111" stroke-width="10"/></g>`),
+];
+
+const EyesOptions = [
+  () => svgEl(`<g><rect x="-60" y="-30" width="40" height="50" rx="8" fill="#fff" stroke="#111" stroke-width="6"/><rect x="20" y="-30" width="40" height="50" rx="8" fill="#fff" stroke="#111" stroke-width="6"/><circle cx="-40" cy="-5" r="8" fill="#111"/><circle cx="40" cy="-5" r="8" fill="#111"/></g>`),
+  () => svgEl(`<g><circle cx="-50" cy="-10" r="18" fill="#fff" stroke="#111" stroke-width="6"/><circle cx="-50" cy="-10" r="7" fill="#111"/><circle cx="50" cy="-10" r="18" fill="#fff" stroke="#111" stroke-width="6"/><circle cx="50" cy="-10" r="7" fill="#111"/></g>`),
+];
+
+const EyebrowsOptions = [
+  // Original
+  () => svgEl(`<g><path d="M-80 -70 q40 -30 80 0" stroke="#111" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M-40 -70 q40 -30 80 0" stroke="#111" stroke-width="10" fill="none" stroke-linecap="round" transform="translate(40,0)"/></g>`),
+  () => svgEl(`<g><rect x="-90" y="-80" width="60" height="18" rx="9" fill="#111"/><rect x="30" y="-80" width="60" height="18" rx="9" fill="#111"/></g>`),
+  // NEW: Happy eyebrows (eyebrow1)
+  () => svgEl(`<g><path d="M-90 -60 q30 -25 60 0" stroke="#111" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M30 -60 q30 -25 60 0" stroke="#111" stroke-width="8" fill="none" stroke-linecap="round"/></g>`),
+  // NEW: Sad eyebrows (eyebrow2)
+  () => svgEl(`<g><path d="M-90 -80 q30 25 60 0" stroke="#111" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M30 -80 q30 25 60 0" stroke="#111" stroke-width="8" fill="none" stroke-linecap="round"/></g>`),
+  // NEW: Angry eyebrows (eyebrow3)
+  () => svgEl(`<g><path d="M-90 -85 L-50 -65" stroke="#111" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M30 -85 L70 -65" stroke="#111" stroke-width="10" fill="none" stroke-linecap="round"/></g>`),
+];
+
+const MouthOptions = [
+  // Original
+  () => svgEl(`<g><path d="M-60 40 q60 60 120 0" stroke="#111" stroke-width="10" fill="#ef4444" stroke-linecap="round"/></g>`),
+  () => svgEl(`<g><rect x="-60" y="20" width="120" height="40" rx="20" fill="#ef4444" stroke="#111" stroke-width="8"/><path d="M-40 30 q40 40 80 0" stroke="#fff" stroke-width="6" fill="none"/></g>`),
+  // NEW: Simple smile (mouth1)
+  () => svgEl(`<g><path d="M-50 50 q50 30 100 0" stroke="#111" stroke-width="8" fill="none" stroke-linecap="round"/></g>`),
+  // NEW: Angry grunge (mouth2)
+  () => svgEl(`<g><path d="M-60 60 L-20 40 L20 60 L60 40" stroke="#111" stroke-width="8" fill="none" stroke-linecap="round"/></g>`),
+  // NEW: Smile with teeth (mouth3)
+  () => svgEl(`<g><path d="M-60 40 q60 40 120 0" stroke="#111" stroke-width="8" fill="#ef4444" stroke-linecap="round"/><line x1="-40" y1="40" x2="-40" y2="60" stroke="#fff" stroke-width="3"/><line x1="-10" y1="40" x2="-10" y2="60" stroke="#fff" stroke-width="3"/><line x1="20" y1="40" x2="20" y2="60" stroke="#fff" stroke-width="3"/><line x1="50" y1="40" x2="50" y2="60" stroke="#fff" stroke-width="3"/></g>`),
+];
+
+// NEW: Emoji options as a proper category
+const EmojiOptions = [
+  () => svgEl(`<g><text x="0" y="0" text-anchor="middle" font-size="80" font-family="Arial, sans-serif" filter="url(#drop)">❤️</text></g>`),
+  () => svgEl(`<g><text x="0" y="0" text-anchor="middle" font-size="80" font-family="Arial, sans-serif" filter="url(#drop)">🔥</text></g>`),
+  () => svgEl(`<g><text x="0" y="0" text-anchor="middle" font-size="80" font-family="Arial, sans-serif" filter="url(#drop)">😅</text></g>`),
+  () => svgEl(`<g><text x="0" y="0" text-anchor="middle" font-size="80" font-family="Arial, sans-serif" filter="url(#drop)">⭐</text></g>`),
+  () => svgEl(`<g><text x="0" y="0" text-anchor="middle" font-size="80" font-family="Arial, sans-serif" filter="url(#drop)">😂</text></g>`),
+  () => svgEl(`<g><text x="0" y="0" text-anchor="middle" font-size="80" font-family="Arial, sans-serif" filter="url(#drop)">🎉</text></g>`),
+  () => svgEl(`<g><text x="0" y="0" text-anchor="middle" font-size="80" font-family="Arial, sans-serif" filter="url(#drop)">💫</text></g>`),
+  () => svgEl(`<g><text x="0" y="0" text-anchor="middle" font-size="80" font-family="Arial, sans-serif" filter="url(#drop)">😊</text></g>`),
+];
+
+// --------------- State ---------------
+const categories = ['Head','Eyes','Eyebrows','Mouth','Emoji']; // NEW: Added Emoji category
+const optionSets = { 
+  Head: HeadOptions, 
+  Eyes: EyesOptions, 
+  Eyebrows: EyebrowsOptions, 
+  Mouth: MouthOptions,
+  Emoji: EmojiOptions // NEW: Emoji options
+};
+
+const state = {
+  selectedIndex: { Head: 0, Eyes: 0, Eyebrows: 0, Mouth: 0, Emoji: 0 },
+  transforms: {},
+  layerOrder: ['Head','Eyes','Eyebrows','Mouth','Emoji'], // NEW: Emoji in layer order
+  activeCategoryIndex: 0,
+  headColor: '#56d36a',
+  backgroundColor: '#efe8f7' // NEW: Background color
+};
+// default transforms
+categories.forEach(c => {
+  state.transforms[c] = { x: 0, y: 0, scale: 1, rotate: 0, visible: true };
+});
+
+// --------------- DOM refs ---------------
+const layersGroup = document.getElementById('layers');
+const bgRect = document.getElementById('bgRect');
+const categoryMenu = document.getElementById('categoryMenu');
+const activeName = document.getElementById('activeName');
+const optCount = document.getElementById('optCount');
+const prevOpt = document.getElementById('prevOpt');
+const nextOpt = document.getElementById('nextOpt');
+const toggleVisible = document.getElementById('toggleVisible');
+const bringForward = document.getElementById('bringForward');
+const sendBackward = document.getElementById('sendBackward');
+const layerPos = document.getElementById('layerPos');
+const statusMessage = document.getElementById('statusMessage');
+
+// NEW: Color picker elements
+const colorSection = document.getElementById('colorSection');
+const headColor = document.getElementById('headColor');
+const colorOptions = document.querySelectorAll('.color-option');
+
+// NEW: Background color elements
+const bgOptions = document.querySelectorAll('.bg-option');
+const bgColor = document.getElementById('bgColor');
+
+const tx = document.getElementById('tx'), ty = document.getElementById('ty'), rot = document.getElementById('rot'), scale = document.getElementById('scale');
+const moveLeft = document.getElementById('moveLeft'), moveRight = document.getElementById('moveRight'), moveUp = document.getElementById('moveUp'), moveDown = document.getElementById('moveDown');
+const resetTransform = document.getElementById('resetTransform'), resetAll = document.getElementById('resetAll');
+
+const exportPNG = document.getElementById('exportPNG');
+const downloadJSONBtn = document.getElementById('downloadJSON');
+const loadJSONInput = document.getElementById('loadJSON');
+const loadBtn = document.getElementById('loadBtn');
+const downloadConfig = document.getElementById('downloadConfig');
+
+// --------------- Status Message ---------------
+function showStatus(message, type = 'status') {
+  statusMessage.textContent = message;
+  statusMessage.className = type;
+  setTimeout(() => {
+    statusMessage.textContent = '';
+  }, 3000);
+}
+
+// --------------- Render menu ---------------
+function buildMenu(){
+  categoryMenu.innerHTML = '';
+  categories.forEach((cat,i) => {
+    const div = document.createElement('div');
+    div.className = 'item' + (i===state.activeCategoryIndex ? ' active':'');
+    div.innerHTML = `<span>${cat}</span><span class="optCount">${state.selectedIndex[cat]+1}/${optionSets[cat].length}</span>`;
+    div.onclick = () => { 
+      state.activeCategoryIndex = i; 
+      syncControls(); 
+      render(); 
+    };
+    categoryMenu.appendChild(div);
+  });
+}
+
+// --------------- Utility: apply transform and return string ---------------
+function transformString(t){
+  return `translate(${t.x.toFixed(2)} ${t.y.toFixed(2)}) rotate(${t.rotate.toFixed(2)}) scale(${t.scale.toFixed(2)})`;
+}
+
+// --------------- Render layers (respect layerOrder) ---------------
+function render(){
+  layersGroup.innerHTML = ''; // clear
+  // Update background color
+  bgRect.setAttribute('fill', state.backgroundColor);
+  
+  // render in order; later items appear on top
+  state.layerOrder.forEach((cat, idx) => {
+    const tf = state.transforms[cat];
+    if (!tf.visible) return; // skip invisible
+    // create wrapper group with transform
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('data-cat', cat);
+    g.setAttribute('transform', transformString(tf));
+    // append a copy of selected option content
+    let content;
+    if (cat === 'Head') {
+      // For head, pass the current color
+      const optFunc = optionSets[cat][state.selectedIndex[cat]];
+      content = optFunc(state.headColor);
+    } else {
+      const optFunc = optionSets[cat][state.selectedIndex[cat]];
+      content = optFunc();
+    }
+    // Clone all children properly
+    const childrenArray = Array.from(content.childNodes);
+    childrenArray.forEach(child => {
+      g.appendChild(child.cloneNode(true));
+    });
+    layersGroup.appendChild(g);
+  });
+  
+  buildMenu();
+  syncControls();
+}
+
+// --------------- Sync control values to active category ---------------
+function syncControls(){
+  const activeCat = categories[state.activeCategoryIndex];
+  activeName.textContent = activeCat;
+  optCount.textContent = `${state.selectedIndex[activeCat]+1} / ${optionSets[activeCat].length}`;
+  // layer pos
+  const pos = state.layerOrder.indexOf(activeCat);
+  layerPos.textContent = `Layer ${pos+1} / ${state.layerOrder.length}`;
+  // visibility
+  toggleVisible.textContent = state.transforms[activeCat].visible ? 'Hide' : 'Show';
+  // set sliders
+  tx.value = state.transforms[activeCat].x;
+  ty.value = state.transforms[activeCat].y;
+  rot.value = state.transforms[activeCat].rotate;
+  scale.value = state.transforms[activeCat].scale;
+  
+  // NEW: Show/hide color picker based on selected category
+  if (activeCat === 'Head') {
+    colorSection.style.display = 'block';
+    // Update color picker to match current head color
+    headColor.value = state.headColor;
+    // Update active color option
+    colorOptions.forEach(opt => {
+      opt.classList.toggle('active', opt.dataset.color === state.headColor);
+    });
+  } else {
+    colorSection.style.display = 'none';
+  }
+}
+
+// --------------- Color Picker Handlers ---------------
+colorOptions.forEach(option => {
+  option.addEventListener('click', () => {
+    state.headColor = option.dataset.color;
+    headColor.value = state.headColor;
+    // Update active state
+    colorOptions.forEach(opt => opt.classList.remove('active'));
+    option.classList.add('active');
+    render();
+    showStatus(`Head color changed to ${state.headColor}`);
+  });
+});
+
+headColor.addEventListener('input', () => {
+  state.headColor = headColor.value;
+  // Update active color option if it matches a preset
+  let foundMatch = false;
+  colorOptions.forEach(opt => {
+    if (opt.dataset.color === state.headColor) {
+      opt.classList.add('active');
+      foundMatch = true;
+    } else {
+      opt.classList.remove('active');
+    }
+  });
+  // If no preset matches, remove all active states
+  if (!foundMatch) {
+    colorOptions.forEach(opt => opt.classList.remove('active'));
+  }
+  render();
+  showStatus('Custom head color applied');
+});
+
+// NEW: Background Color Handlers
+bgOptions.forEach(option => {
+  option.addEventListener('click', () => {
+    state.backgroundColor = option.dataset.color;
+    bgColor.value = state.backgroundColor;
+    // Update active state
+    bgOptions.forEach(opt => opt.classList.remove('active'));
+    option.classList.add('active');
+    render();
+    showStatus(`Background color changed`);
+  });
+});
+
+bgColor.addEventListener('input', () => {
+  state.backgroundColor = bgColor.value;
+  // Update active bg option if it matches a preset
+  let foundMatch = false;
+  bgOptions.forEach(opt => {
+    if (opt.dataset.color === state.backgroundColor) {
+      opt.classList.add('active');
+      foundMatch = true;
+    } else {
+      opt.classList.remove('active');
+    }
+  });
+  // If no preset matches, remove all active states
+  if (!foundMatch) {
+    bgOptions.forEach(opt => opt.classList.remove('active'));
+  }
+  render();
+  showStatus('Custom background color applied');
+});
+
+// --------------- Controls handlers ---------------
+prevOpt.onclick = () => {
+  const activeCat = categories[state.activeCategoryIndex];
+  const len = optionSets[activeCat].length;
+  state.selectedIndex[activeCat] = (state.selectedIndex[activeCat] - 1 + len) % len;
+  render();
+  showStatus(`${activeCat} option changed`);
+};
+nextOpt.onclick = () => {
+  const activeCat = categories[state.activeCategoryIndex];
+  const len = optionSets[activeCat].length;
+  state.selectedIndex[activeCat] = (state.selectedIndex[activeCat] + 1) % len;
+  render();
+  showStatus(`${activeCat} option changed`);
+};
+
+toggleVisible.onclick = () => {
+  const activeCat = categories[state.activeCategoryIndex];
+  state.transforms[activeCat].visible = !state.transforms[activeCat].visible;
+  render();
+  showStatus(`${activeCat} ${state.transforms[activeCat].visible ? 'shown' : 'hidden'}`);
+};
+
+bringForward.onclick = () => {
+  const activeCat = categories[state.activeCategoryIndex];
+  const idx = state.layerOrder.indexOf(activeCat);
+  if (idx < state.layerOrder.length - 1) {
+    state.layerOrder.splice(idx,1);
+    state.layerOrder.splice(idx+1,0,activeCat);
+    render();
+    showStatus(`${activeCat} moved forward`);
+  }
+};
+sendBackward.onclick = () => {
+  const activeCat = categories[state.activeCategoryIndex];
+  const idx = state.layerOrder.indexOf(activeCat);
+  if (idx > 0) {
+    state.layerOrder.splice(idx,1);
+    state.layerOrder.splice(idx-1,0,activeCat);
+    render();
+    showStatus(`${activeCat} moved backward`);
+  }
+};
+
+// sliders
+[tx,ty,rot,scale].forEach(input => {
+  input.addEventListener('input', () => {
+    const activeCat = categories[state.activeCategoryIndex];
+    state.transforms[activeCat][input.id === 'tx' ? 'x' : input.id === 'ty' ? 'y' : input.id === 'rot' ? 'rotate' : 'scale'] = parseFloat(input.value);
+    render();
+  });
+});
+
+// move buttons (fine step)
+moveLeft.onclick = () => { stepX(-4) };
+moveRight.onclick = () => { stepX(4) };
+moveUp.onclick = () => { stepY(-4) };
+moveDown.onclick = () => { stepY(4) };
+
+function stepX(v){ 
+  const activeCat = categories[state.activeCategoryIndex]; 
+  state.transforms[activeCat].x += v; 
+  render(); 
+}
+function stepY(v){ 
+  const activeCat = categories[state.activeCategoryIndex]; 
+  state.transforms[activeCat].y += v; 
+  render(); 
+}
+
+resetTransform.onclick = () => {
+  const activeCat = categories[state.activeCategoryIndex];
+  state.transforms[activeCat] = { x:0,y:0,scale:1,rotate:0,visible: state.transforms[activeCat].visible };
+  render();
+  showStatus(`${activeCat} transform reset`);
+};
+resetAll.onclick = () => {
+  categories.forEach(c => state.transforms[c] = { x:0,y:0,scale:1,rotate:0,visible:true });
+  state.selectedIndex = { Head:0, Eyes:0, Eyebrows:0, Mouth:0, Emoji:0 };
+  state.layerOrder = ['Head','Eyes','Eyebrows','Mouth','Emoji'];
+  state.headColor = '#56d36a'; // Reset to default green
+  state.backgroundColor = '#efe8f7'; // Reset background
+  render();
+  showStatus('All settings reset');
+};
+
+// keyboard arrows for small nudges
+window.addEventListener('keydown', (e)=>{
+  const active = categories[state.activeCategoryIndex];
+  if (e.key === 'ArrowLeft'){ stepX(-2); }
+  else if (e.key === 'ArrowRight'){ stepX(2); }
+  else if (e.key === 'ArrowUp'){ stepY(-2); }
+  else if (e.key === 'ArrowDown'){ stepY(2); }
+});
+
+// --------------- Export to PNG ---------------
+exportPNG.onclick = async () => {
+  const svg = document.getElementById('previewSVG');
+  const serializer = new XMLSerializer();
+  let source = serializer.serializeToString(svg);
+
+  if(!source.match(/^<svg[^>]+xmlns="http:\/\/www.w3.org\/2000\/svg"/)){
+    source = source.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  source = '<?xml version="1.0" standalone="no"?>\r\n' + source;
+
+  const svgBlob = new Blob([source], {type: 'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(svgBlob);
+  const img = new Image();
+  img.onload = function(){
+    const canvas = document.createElement('canvas');
+    const scaleFactor = 2;
+    canvas.width = svg.clientWidth * scaleFactor;
+    canvas.height = svg.clientHeight * scaleFactor;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(function(blob){
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'pin_export.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showStatus('PNG exported successfully');
+    }, 'image/png');
+  };
+  img.src = url;
+};
+
+// --------------- Save / Load JSON config ---------------
+function getConfig(){
+  return {
+    selectedIndex: state.selectedIndex,
+    transforms: state.transforms,
+    layerOrder: state.layerOrder,
+    headColor: state.headColor,
+    backgroundColor: state.backgroundColor // NEW: Save background color
+  };
+}
+downloadJSONBtn.onclick = () => {
+  const blob = new Blob([JSON.stringify(getConfig(),null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'pin_config.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showStatus('Configuration saved');
+};
+
+downloadConfig.onclick = downloadJSONBtn.onclick;
+
+// load via file input
+loadBtn.onclick = () => {
+  const file = loadJSONInput.files[0];
+  if (!file) { 
+    showStatus('Pick a .json config file first', 'error'); 
+    return; 
+  }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try{
+      const conf = JSON.parse(e.target.result);
+      if (conf.selectedIndex && conf.transforms && conf.layerOrder){
+        state.selectedIndex = conf.selectedIndex;
+        state.transforms = conf.transforms;
+        state.layerOrder = conf.layerOrder;
+        state.headColor = conf.headColor || '#56d36a';
+        state.backgroundColor = conf.backgroundColor || '#efe8f7'; // NEW: Load background
+        render();
+        showStatus('Configuration loaded successfully');
+      } else {
+        showStatus('Invalid config file', 'error');
+      }
+    }catch(err){ 
+      showStatus('Invalid JSON file', 'error'); 
+    }
+  };
+  reader.readAsText(file);
+};
+
+// also allow dropping a .json onto page (optional)
+window.addEventListener('dragover',(e)=>e.preventDefault());
+window.addEventListener('drop',(e)=>{
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  if (f.name.endsWith('.json')) {
+    const r = new FileReader();
+    r.onload = (ev) => {
+      try{
+        const conf = JSON.parse(ev.target.result);
+        if (conf.selectedIndex && conf.transforms && conf.layerOrder){
+          state.selectedIndex = conf.selectedIndex;
+          state.transforms = conf.transforms;
+          state.layerOrder = conf.layerOrder;
+          state.headColor = conf.headColor || '#56d36a';
+          state.backgroundColor = conf.backgroundColor || '#efe8f7'; // NEW: Load background
+          render();
+          showStatus('Configuration loaded from drop');
+        } else {
+          showStatus('Invalid config file', 'error');
+        }
+      }catch(er){ 
+        showStatus('Invalid JSON file', 'error'); 
+      }
+    };
+    r.readAsText(f);
+  }
+});
+
+// --------------- Initial render ---------------
+render();
+showStatus('Pin Maker ready! Try the new designs and emoji element!');
+
+</script>
+</body>
+</html>
